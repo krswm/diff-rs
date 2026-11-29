@@ -18,8 +18,8 @@ use std::error::Error;
 use std::iter::zip;
 
 use tenferro_cpu::CpuEngine;
-use tenferro_einsum::TypedTensorEinsumExt;
-use tenferro_runtime::{TypedTensor, TypedTensorSessionOpsExt};
+use tenferro_einsum::EinsumOps;
+use tenferro_runtime::{CoreOps, TypedTensor};
 
 use crate::model::{Layer, Model};
 

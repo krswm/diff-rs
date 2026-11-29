@@ -21,7 +21,7 @@ use std::fs::File;
 use std::io::Write;
 
 use tenferro_cpu::CpuEngine;
-use tenferro_runtime::{TypedTensor, TypedTensorSessionOpsExt};
+use tenferro_runtime::{CoreOps, TypedTensor};
 
 pub fn save_as_netppm_image(tensor: &TypedTensor<f32>, path: &str) -> Result<(), Box<dyn Error>> {
     // tensor [x, y, r, n]

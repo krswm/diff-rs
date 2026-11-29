@@ -45,8 +45,8 @@ use std::error::Error;
 use rand::rngs::ChaCha20Rng;
 use rand_distr::{Distribution, Normal};
 use tenferro_cpu::CpuEngine;
-use tenferro_einsum::TypedTensorEinsumExt;
-use tenferro_runtime::{TypedTensor, TypedTensorSessionOpsExt};
+use tenferro_einsum::EinsumOps;
+use tenferro_runtime::{CoreOps, TypedTensor};
 
 pub fn show(tensor: &TypedTensor<f32>) -> Result<(), Box<dyn Error>> {
     // TODO: Not elegant.

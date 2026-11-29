@@ -22,7 +22,7 @@ use std::error::Error;
 use std::io::{Write, stdout};
 
 use tenferro_cpu::CpuEngine;
-use tenferro_runtime::{TypedTensor, TypedTensorSessionOpsExt};
+use tenferro_runtime::{CoreOps, TypedTensor};
 
 use crate::model::{Dablock, Dmodel, Drblock, Drcblock};
 use crate::util::{conv11, conv31, groupnorm, self_attention, silu, upsample};

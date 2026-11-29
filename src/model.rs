@@ -19,7 +19,7 @@ use std::error::Error;
 
 use serde_json::Value;
 use tenferro_cpu::CpuEngine;
-use tenferro_runtime::{TypedTensor, TypedTensorSessionOpsExt};
+use tenferro_runtime::{CoreOps, TypedTensor};
 
 pub struct Layer {
     pub g1: TypedTensor<f32>,

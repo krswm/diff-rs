@@ -21,8 +21,8 @@ use std::io::{Write, stdout};
 
 use rand::rngs::ChaCha20Rng;
 use tenferro_cpu::CpuEngine;
-use tenferro_einsum::TypedTensorEinsumExt;
-use tenferro_runtime::{TypedTensor, TypedTensorSessionOpsExt};
+use tenferro_einsum::EinsumOps;
+use tenferro_runtime::{CoreOps, TypedTensor};
 
 use crate::model::{Fablock, Fconv, Fmodel, Frblock, Frcblock};
 use crate::util::{
