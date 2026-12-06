@@ -10,3 +10,4 @@ serde_json = "1.0"
 tenferro-cpu = "0.13"
 tenferro-einsum = "0.13"
 tenferro-runtime = "0.13"
+antiferro-pretty = { git = "https://github.com/krswm/antiferro-pretty" }

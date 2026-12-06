@@ -19,6 +19,7 @@
 use std::error::Error;
 use std::io::{Write, stdout};
 
+use antiferro_pretty::Pretty;
 use rand::rngs::ChaCha20Rng;
 use tenferro_cpu::CpuEngine;
 use tenferro_einsum::EinsumOps;
@@ -229,25 +230,19 @@ pub fn forward(
 
     println!("--- t = {curr_time} (t_prev = {prev_time}) ----");
 
-    let myriad = TypedTensor::<f32>::from_vec_col_major(vec![], vec![10000.0])?;
-    let a_hundred_and_sixty = TypedTensor::<f32>::from_vec_col_major(vec![], vec![160.0])?;
-    let curr_time_as_tensor =
-        TypedTensor::<f32>::from_vec_col_major(vec![], vec![curr_time as f32])?;
-    let a: Vec<f32> = (0..160).map(|b| b as f32).collect();
-    let timef = TypedTensor::<f32>::from_vec_col_major(vec![160], a)?;
-    let timef = timef
-        .div(&a_hundred_and_sixty, &mut backend)?
-        .neg(&mut backend)?;
-    let timef = myriad
-        .pow(&timef, &mut backend)?
-        .mul(&curr_time_as_tensor, &mut backend)?;
-    let cos_timef = timef.cos(&mut backend)?;
-    let sin_timef = timef.sin(&mut backend)?;
-    let mut colmaj = Vec::with_capacity(320);
-    colmaj.extend_from_slice(cos_timef.host_data()?);
-    colmaj.extend_from_slice(sin_timef.host_data()?);
-    // Tensor, EagerTensor, and TracedTensor have `stack`... I may have to use them instead...
-    let timef = TypedTensor::<f32>::from_vec_col_major(vec![320], colmaj)?;
+    // TODO: Find 10000.0 from the model files.
+    let timef = {
+        let x = TypedTensor::from_vec_col_major(vec![160], (0..160_u16).map(f32::from).collect())?; // [160]
+        let x = x.scale_real(-1.0 / 160.0, &mut backend)?; // [160]
+        let x = TypedTensor::from_vec_col_major(vec![], vec![10000.0])?.pow(&x, &mut backend)?; // [160]
+        let x = x.scale_real(curr_time as f64, &mut backend)?; // [160]
+
+        let cos_x = x.cos(&mut backend)?; // [160]
+        let sin_x = x.sin(&mut backend)?; // [160]
+
+        TypedTensor::concatenate(&[&cos_x, &sin_x], 0, &mut backend)?
+    }; // [320]
+    timef.print()?;
 
     let tensor = tensor_orig.broadcast_in_dim(&[64, 64, 4, 2], &[0, 1, 2, 3], &mut backend)?;
 
