@@ -240,25 +240,17 @@ pub fn forward(
         let cos_x = x.cos(&mut backend)?; // [160]
         let sin_x = x.sin(&mut backend)?; // [160]
 
-        TypedTensor::concatenate(&[&cos_x, &sin_x], 0, &mut backend)?
-    }; // [320]
+        let x = TypedTensor::concatenate(&[&cos_x, &sin_x], 0, &mut backend)?; // [320]
+        let x = [&x, &fmodel.time_w1].einsum("α,βα->β", &mut backend)?; // [1280]
+        let x = x.add(&fmodel.time_b1, &mut backend)?; // [1280]
+        let x = x.silu(&mut backend)?; // [1280]
+        let x = [&x, &fmodel.time_w2].einsum("α,βα->β", &mut backend)?; // [1280]
+        x.add(&fmodel.time_b2, &mut backend)? // [1280]
+    };
     timef.print()?;
 
-    let tensor = tensor_orig.broadcast_in_dim(&[64, 64, 4, 2], &[0, 1, 2, 3], &mut backend)?;
-
-    let timef = timef.reshape(&[320, 1], &mut backend)?;
-    let time_b1 = fmodel.time_b1.reshape(&[1280, 1], &mut backend)?;
-    let timef = fmodel
-        .time_w1
-        .matmul(&timef, &mut backend)?
-        .add(&time_b1, &mut backend)?;
-    let timef = silu(&timef, &mut backend)?;
-    let timef = timef.reshape(&[1280, 1], &mut backend)?;
-    let time_b2 = fmodel.time_b2.reshape(&[1280, 1], &mut backend)?;
-    let timef = fmodel
-        .time_w2
-        .matmul(&timef, &mut backend)?
-        .add(&time_b2, &mut backend)?;
+    // tensor_orig [64, 64, 4, 1]
+    let tensor = tensor_orig.broadcast_in_dim(&[64, 64, 4, 2], &[0, 1, 2, 3], &mut backend)?; // [64, 64, 4, 2]
 
     print!("\r 0/45 fconv_i0\x1b[K");
     stdout().flush()?;
