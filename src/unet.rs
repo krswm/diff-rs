@@ -32,16 +32,14 @@ use crate::util::{
 };
 
 fn calc_frblock(
-    x: &TypedTensor<f32>,
-    timef: &TypedTensor<f32>,
+    x: &TypedTensor<f32>,     // [num_x, num_y, num_c, num_n]
+    timef: &TypedTensor<f32>, // [num_f]
     frblock: &Frblock,
     backend: &mut CpuEngine,
 ) -> Result<TypedTensor<f32>, Box<dyn Error>> {
-    // x [num_x, num_y, num_c, num_n]
-    let num_c = x.shape()[2];
-
-    let z = silu(timef, backend)?; // [1280]
-    let z = [&z, &frblock.w].einsum("α,cα->c", backend)?; // [num_c]
+    let z = silu(timef, backend)?; // [num_f]
+    let z = [&z, &frblock.w].einsum("f,cf->c", backend)?; // [num_c]
+    let num_c = z.shape()[0];
     let z = z.add(&frblock.b, backend)?; // [num_c]
     let z = z.reshape(&[1, 1, num_c, 1], backend)?; // [1, 1, num_c, 1]
 
@@ -55,38 +53,33 @@ fn calc_frblock(
 
     let x = x.add(&y, backend)?; // [num_x, num_y, num_c, num_n]
 
-    x.print()?;
-
     Ok(x)
 }
 
 fn calc_frcblock(
-    tensor: &TypedTensor<f32>,
-    timef: &TypedTensor<f32>,
+    x: &TypedTensor<f32>,     // [num_x, num_y, num_c, num_n]
+    timef: &TypedTensor<f32>, // [num_f]
     frcblock: &Frcblock,
     backend: &mut CpuEngine,
 ) -> Result<TypedTensor<f32>, Box<dyn Error>> {
-    // tensor [x, y, c, n]
+    let z = silu(timef, backend)?; // [num_f]
+    let z = [&z, &frcblock.w].einsum("f,df->d", backend)?; // [num_d]
+    let num_d = z.shape()[0];
+    let z = z.add(&frcblock.b, backend)?; // [num_d]
+    let z = z.reshape(&[1, 1, num_d, 1], backend)?; // [1, 1, num_d, 1]
 
-    let tmp = groupnorm(tensor, &frcblock.g1, &frcblock.t1, 32, backend)?;
-    let tmp = silu(&tmp, backend)?;
-    let tmp = conv31(&tmp, &frcblock.wc1, &frcblock.bc1, backend)?;
+    let y = groupnorm(x, &frcblock.g1, &frcblock.t1, 32, backend)?; // [num_x, num_y, num_c, num_n]
+    let y = silu(&y, backend)?; // [num_x, num_y, num_c, num_n]
+    let y = conv31(&y, &frcblock.wc1, &frcblock.bc1, backend)?; // [num_x, num_y, num_d, num_n]
+    let y = y.add(&z, backend)?; // [num_x, num_y, num_d, num_n]
+    let y = groupnorm(&y, &frcblock.g2, &frcblock.t2, 32, backend)?; // [num_x, num_y, num_d, num_n]
+    let y = silu(&y, backend)?; // [num_x, num_y, num_d, num_n]
+    let y = conv31(&y, &frcblock.wc2, &frcblock.bc2, backend)?; // [num_x, num_y, num_d, num_n]
 
-    let timef = silu(timef, backend)?;
-    let timef = timef.reshape(&[1280, 1], backend)?;
-    let num = frcblock.b.shape()[0];
-    let b = frcblock.b.reshape(&[num, 1], backend)?;
-    let timef = frcblock.w.matmul(&timef, backend)?.add(&b, backend)?;
+    let x = conv11(x, &frcblock.wc3, &frcblock.bc3, backend)?; // [num_x, num_y, num_d, num_n]
+    let x = x.add(&y, backend)?; // [num_x, num_y, num_d, num_n]
 
-    let tmp = tmp.add(&timef, backend)?;
-    let tmp = groupnorm(&tmp, &frcblock.g2, &frcblock.t2, 32, backend)?;
-    let tmp = silu(&tmp, backend)?;
-    let tmp = conv31(&tmp, &frcblock.wc2, &frcblock.bc2, backend)?;
-
-    let tensor = conv11(tensor, &frcblock.wc3, &frcblock.bc3, backend)?;
-    let tensor = tensor.add(&tmp, backend)?;
-
-    Ok(tensor)
+    Ok(x)
 }
 
 fn calc_fablock(
@@ -247,7 +240,6 @@ pub fn forward(
         let x = [&x, &fmodel.time_w2].einsum("α,βα->β", &mut backend)?; // [1280]
         x.add(&fmodel.time_b2, &mut backend)? // [1280]
     };
-    timef.print()?;
 
     // tensor_orig [64, 64, 4, 1]
     let tensor = tensor_orig.broadcast_in_dim(&[64, 64, 4, 2], &[0, 1, 2, 3], &mut backend)?; // [64, 64, 4, 2]
